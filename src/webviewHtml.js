@@ -7,8 +7,14 @@ function getNonce() {
   return crypto.randomBytes(16).toString("base64");
 }
 
-function getWebviewHtml(webview, extensionUri, initialTheme) {
+function getWebviewHtml(webview, extensionUri, initialTheme, initialConfig) {
   const nonce = getNonce();
+  const cfg = initialConfig || {};
+  const isWide = cfg.wideMode !== undefined ? Boolean(cfg.wideMode) : true;
+  const isHeaderHidden = Boolean(cfg.hideHeader);
+  const isTocOpen = Boolean(cfg.showToc);
+  const isScrollSync = cfg.scrollSync !== false;
+  const fontSize = Math.max(10, Math.min(28, Number(cfg.fontSize) || 14));
 
   const iconUri = webview.asWebviewUri(
     vscode.Uri.joinPath(extensionUri, "media", "assets", "app-icon.png")
@@ -52,9 +58,9 @@ function getWebviewHtml(webview, extensionUri, initialTheme) {
   <link rel="stylesheet" href="${katexCssUri}">
   <link rel="stylesheet" href="${previewCssUri}">
 </head>
-<body>
+<body style="--preview-font-size: ${fontSize}px;">
   <div class="app-shell">
-    <header id="appHeader" class="app-header">
+    <header id="appHeader" class="app-header"${isHeaderHidden ? " hidden" : ""}>
       <div class="header-left">
         <button id="toggleTocBtn" class="icon-btn" type="button" title="Gliederung ein-/ausblenden (Alt+S)" aria-label="Gliederung umschalten" aria-expanded="false">☰</button>
         <div class="brand">
@@ -100,17 +106,17 @@ function getWebviewHtml(webview, extensionUri, initialTheme) {
     </div>
 
     <div class="workspace">
-      <aside id="tocSidebar" class="sidebar is-collapsed" aria-label="Gliederung">
+      <aside id="tocSidebar" class="sidebar${isTocOpen ? "" : " is-collapsed"}" aria-label="Gliederung">
         <div class="sidebar-header">
           <span>Gliederung</span>
         </div>
         <div id="tocList" class="toc-list"></div>
       </aside>
 
-      <div id="tocResizer" class="resizer-v" title="Gliederung skalieren" hidden></div>
+      <div id="tocResizer" class="resizer-v" title="Gliederung skalieren"${isTocOpen ? "" : " hidden"}></div>
 
       <main class="preview-pane" aria-label="Markdown-Vorschau">
-        <div id="previewScroll" class="preview-scroll is-wide">
+        <div id="previewScroll" class="preview-scroll${isWide ? " is-wide" : ""}">
           <div id="viewerContent" class="viewer-content"></div>
         </div>
       </main>
@@ -123,20 +129,20 @@ function getWebviewHtml(webview, extensionUri, initialTheme) {
       </div>
       <div class="status-right">
         <label class="status-toggle" title="Dokumentenränder auf volle Breite erweitern (ideal für breite Tabellen)">
-          <input id="wideModeCheck" type="checkbox" checked>
+          <input id="wideModeCheck" type="checkbox"${isWide ? " checked" : ""}>
           <span>Wide-Mode</span>
         </label>
         <label class="status-toggle" title="Obere Header-Menüleiste ein- oder ausblenden">
-          <input id="hideHeaderCheck" type="checkbox">
+          <input id="hideHeaderCheck" type="checkbox"${isHeaderHidden ? " checked" : ""}>
           <span>Hide-Header</span>
         </label>
         <label class="status-toggle" title="Scrollposition zwischen Editor und Vorschau synchronisieren">
-          <input id="scrollSyncCheck" type="checkbox" checked>
+          <input id="scrollSyncCheck" type="checkbox"${isScrollSync ? " checked" : ""}>
           <span>Scroll-Sync</span>
         </label>
         <div class="font-control" title="Schriftgröße anpassen">
           <button id="fontDecBtn" class="btn-mini" type="button" aria-label="Schrift verkleinern">A-</button>
-          <span id="fontSizeLabel" class="font-size-label">14px</span>
+          <span id="fontSizeLabel" class="font-size-label">${fontSize}px</span>
           <button id="fontIncBtn" class="btn-mini" type="button" aria-label="Schrift vergrößern">A+</button>
         </div>
       </div>

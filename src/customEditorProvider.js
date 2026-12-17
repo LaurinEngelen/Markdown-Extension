@@ -25,8 +25,11 @@ class MarkdownCustomEditorProvider {
 
     let updateTimer = null;
 
+    const context = this.context;
+
     function pushUpdate() {
       const payload = buildUpdatePayload(webview, document, {
+        context,
         locked: false,
         isCustomEditor: true
       });
@@ -34,6 +37,7 @@ class MarkdownCustomEditorProvider {
     }
 
     const handlerControl = attachWebviewHandlers(webview, () => document, {
+      context,
       isCustomEditor: true,
       onReady: pushUpdate,
       onOpenMarkdown: async (mdUri) => {
@@ -51,7 +55,7 @@ class MarkdownCustomEditorProvider {
     });
 
     const themeSub = vscode.window.onDidChangeActiveColorTheme(() => {
-      if (getPreviewConfig().theme === "auto") {
+      if (getPreviewConfig(context).theme === "auto") {
         webview.postMessage({
           type: "themeChanged",
           theme: resolveTheme("auto")
@@ -73,8 +77,9 @@ class MarkdownCustomEditorProvider {
       cfgSub.dispose();
     });
 
-    const initialTheme = resolveTheme(getPreviewConfig().theme);
-    webview.html = getWebviewHtml(webview, this.context.extensionUri, initialTheme);
+    const initialCfg = getPreviewConfig(context);
+    const initialTheme = resolveTheme(initialCfg.theme);
+    webview.html = getWebviewHtml(webview, this.context.extensionUri, initialTheme, initialCfg);
   }
 }
 

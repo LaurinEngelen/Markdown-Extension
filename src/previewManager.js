@@ -14,16 +14,31 @@ function isMarkdownDocument(doc) {
   return MARKDOWN_EXTS.has(path.extname(fsPath).toLowerCase());
 }
 
-function getPreviewConfig() {
+const PREFS_KEY = "markdownReaderPreview.prefs";
+
+function getPreviewConfig(context) {
   const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  const stored = context && context.globalState ? context.globalState.get(PREFS_KEY, {}) : {};
   return {
-    theme: cfg.get("theme", "auto"),
-    fontSize: cfg.get("fontSize", 14),
-    wideMode: cfg.get("wideMode", true),
-    hideHeader: cfg.get("hideHeader", false),
-    scrollSync: cfg.get("scrollSync", true),
-    showToc: cfg.get("showToc", false)
+    theme: stored.theme !== undefined ? stored.theme : cfg.get("theme", "auto"),
+    fontSize: stored.fontSize !== undefined ? stored.fontSize : cfg.get("fontSize", 14),
+    wideMode: stored.wideMode !== undefined ? stored.wideMode : cfg.get("wideMode", true),
+    hideHeader: stored.hideHeader !== undefined ? stored.hideHeader : cfg.get("hideHeader", false),
+    scrollSync: stored.scrollSync !== undefined ? stored.scrollSync : cfg.get("scrollSync", true),
+    showToc: stored.showToc !== undefined ? stored.showToc : cfg.get("showToc", false)
   };
+}
+
+async function savePreviewPref(context, key, value) {
+  if (context && context.globalState) {
+    const current = context.globalState.get(PREFS_KEY, {});
+    const next = Object.assign({}, current, { [key]: value });
+    await context.globalState.update(PREFS_KEY, next);
+  }
+  try {
+    const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
+    await cfg.update(key, value, vscode.ConfigurationTarget.Global);
+  } catch (_e) {}
 }
 
 function resolveTheme(configTheme) {
@@ -67,7 +82,7 @@ function getLocalResourceRoots(extensionUri, documentUri) {
 
 function buildUpdatePayload(webview, document, options) {
   const opts = options || {};
-  const config = getPreviewConfig();
+  const config = getPreviewConfig(opts.context);
   const theme = resolveTheme(config.theme);
 
   let fileName = "Unbenannt.md";
@@ -276,7 +291,7 @@ function attachWebviewHandlers(webview, getDocument, options) {
       }
 
       case "previewScrolled": {
-        if (!document || !getPreviewConfig().scrollSync) break;
+        if (!document || !getPreviewConfig(opts.context).scrollSync) break;
         const editor = findVisibleEditorForDocument(document);
         if (!editor) break;
         const lineNum = Math.max(0, Math.min(document.lineCount - 1, Number(msg.line) || 0));
@@ -335,8 +350,7 @@ function attachWebviewHandlers(webview, getDocument, options) {
       case "updateConfig": {
         const allowedKeys = new Set(["theme", "fontSize", "wideMode", "hideHeader", "scrollSync", "showToc"]);
         if (allowedKeys.has(msg.key)) {
-          const cfg = vscode.workspace.getConfiguration(CONFIG_SECTION);
-          await cfg.update(msg.key, msg.value, vscode.ConfigurationTarget.Global);
+          await savePreviewPref(opts.context, msg.key, msg.value);
         }
         break;
       }
@@ -376,13 +390,13 @@ class PreviewPanelManager {
         if (!this.panel || !this.document) return;
         if (e.textEditor.document.uri.toString() !== this.document.uri.toString()) return;
         if (this.handlerControl && this.handlerControl.shouldSuppressEditorSync()) return;
-        if (!getPreviewConfig().scrollSync) return;
+        if (!getPreviewConfig(this.context).scrollSync) return;
         const topLine = e.visibleRanges && e.visibleRanges[0] ? e.visibleRanges[0].start.line : 0;
         this.panel.webview.postMessage({ type: "scrollToLine", line: topLine });
       }),
       vscode.window.onDidChangeActiveColorTheme(() => {
         if (!this.panel) return;
-        const cfg = getPreviewConfig();
+        const cfg = getPreviewConfig(this.context);
         if (cfg.theme === "auto") {
           this.panel.webview.postMessage({
             type: "themeChanged",
@@ -488,6 +502,7 @@ class PreviewPanelManager {
       panel.webview,
       () => this.document,
       {
+        context: this.context,
         isCustomEditor: false,
         get locked() {
           return self.locked;
@@ -508,8 +523,9 @@ class PreviewPanelManager {
       })
     );
 
-    const initialTheme = resolveTheme(getPreviewConfig().theme);
-    panel.webview.html = getWebviewHtml(panel.webview, this.context.extensionUri, initialTheme);
+    const initialCfg = getPreviewConfig(this.context);
+    const initialTheme = resolveTheme(initialCfg.theme);
+    panel.webview.html = getWebviewHtml(panel.webview, this.context.extensionUri, initialTheme, initialCfg);
   }
 
   buildPanelTitle(doc) {
@@ -546,6 +562,7 @@ class PreviewPanelManager {
     if (!this.panel || !this.document) return;
     this.updatePanelTitle();
     const payload = buildUpdatePayload(this.panel.webview, this.document, {
+      context: this.context,
       locked: this.locked,
       isCustomEditor: false
     });
