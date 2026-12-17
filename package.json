@@ -1,0 +1,169 @@
+{
+  "name": "markdown-reader-preview",
+  "displayName": "Markdown Reader Preview",
+  "description": "100% offline-fähiger Markdown-Preview-Viewer mit Mermaid v11, KaTeX, GitHub-Alerts, interaktiven Checklisten, TOC-Sidebar, Volltextsuche, Scroll-Sync und HTML/PDF-Export.",
+  "version": "1.0.0",
+  "publisher": "local",
+  "license": "MIT",
+  "icon": "media/assets/app-icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Formatters"
+  ],
+  "keywords": [
+    "markdown",
+    "preview",
+    "viewer",
+    "mermaid",
+    "katex",
+    "offline"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onCustomEditor:markdownReaderPreview.viewer",
+    "onCommand:markdownReaderPreview.openToSide",
+    "onCommand:markdownReaderPreview.open",
+    "onCommand:markdownReaderPreview.toggleLock"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "markdownReaderPreview.openToSide",
+        "title": "Markdown Reader: Vorschau zur Seite öffnen",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "markdownReaderPreview.open",
+        "title": "Markdown Reader: Vorschau öffnen",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "markdownReaderPreview.openSource",
+        "title": "Markdown Reader: Im Editor öffnen",
+        "icon": "$(code)"
+      },
+      {
+        "command": "markdownReaderPreview.toggleLock",
+        "title": "Markdown Reader: Vorschau an Dokument anheften / lösen"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "markdownReaderPreview.open",
+          "when": "resourceLangId == markdown && activeCustomEditorId != markdownReaderPreview.viewer",
+          "group": "navigation"
+        },
+        {
+          "command": "markdownReaderPreview.openSource",
+          "when": "activeCustomEditorId == markdownReaderPreview.viewer",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "markdownReaderPreview.open",
+          "when": "editorLangId == markdown",
+          "group": "navigation@1"
+        },
+        {
+          "command": "markdownReaderPreview.openToSide",
+          "when": "editorLangId == markdown",
+          "group": "navigation@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "markdownReaderPreview.open",
+          "when": "resourceExtname == .md || resourceExtname == .markdown || resourceExtname == .mdown || resourceExtname == .mkd",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "markdownReaderPreview.open",
+        "key": "ctrl+k v",
+        "mac": "cmd+k v",
+        "when": "editorLangId == markdown"
+      },
+      {
+        "command": "markdownReaderPreview.open",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "editorLangId == markdown"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "markdownReaderPreview.viewer",
+        "displayName": "Markdown Reader Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          },
+          {
+            "filenamePattern": "*.markdown"
+          },
+          {
+            "filenamePattern": "*.mdown"
+          },
+          {
+            "filenamePattern": "*.mkd"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "configuration": {
+      "title": "Markdown Reader Preview",
+      "properties": {
+        "markdownReaderPreview.theme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "default": "auto",
+          "description": "Farbschema der Markdown-Vorschau (auto folgt dem Antigravity/VS Code-Theme)."
+        },
+        "markdownReaderPreview.fontSize": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 28,
+          "default": 14,
+          "description": "Schriftgröße der Vorschau in Pixeln (10–28)."
+        },
+        "markdownReaderPreview.wideMode": {
+          "type": "boolean",
+          "default": true,
+          "description": "Dokumentenränder auf volle Breite erweitern (Wide-Mode)."
+        },
+        "markdownReaderPreview.hideHeader": {
+          "type": "boolean",
+          "default": false,
+          "description": "Obere Header-Menüleiste der Vorschau ausblenden."
+        },
+        "markdownReaderPreview.scrollSync": {
+          "type": "boolean",
+          "default": true,
+          "description": "Scrollposition zwischen Editor und Vorschau synchronisieren."
+        },
+        "markdownReaderPreview.showToc": {
+          "type": "boolean",
+          "default": false,
+          "description": "Gliederungs-Sidebar (TOC) standardmäßig einblenden."
+        }
+      }
+    }
+  }
+}

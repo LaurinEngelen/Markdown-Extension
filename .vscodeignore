@@ -1,0 +1,8 @@
+.git/**
+.gitignore
+.vscode/**
+package_vsix.py
+sync_from_app.py
+Beispiel.md
+*.vsix
+__pycache__/**
