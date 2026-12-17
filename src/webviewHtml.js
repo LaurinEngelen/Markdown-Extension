@@ -128,7 +128,7 @@ function getWebviewHtml(webview, extensionUri, initialTheme) {
         </label>
         <label class="status-toggle" title="Obere Header-Menüleiste ein- oder ausblenden">
           <input id="hideHeaderCheck" type="checkbox">
-          <span>Header ausblenden</span>
+          <span>Hide-Header</span>
         </label>
         <label class="status-toggle" title="Scrollposition zwischen Editor und Vorschau synchronisieren">
           <input id="scrollSyncCheck" type="checkbox" checked>
