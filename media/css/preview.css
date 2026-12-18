@@ -124,6 +124,7 @@ button {
   border-radius: 5px;
   display: block;
   flex-shrink: 0;
+  filter: grayscale(100%);
 }
 
 .header-center {
@@ -137,7 +138,14 @@ button {
 }
 
 .doc-badge-icon {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.ui-icon {
+  display: block;
   flex-shrink: 0;
 }
 
@@ -586,6 +594,10 @@ button {
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
+}
+
+.md-alert-title .ui-icon {
+  color: var(--text-secondary);
 }
 
 .md-alert-body > :last-child { margin-bottom: 0; }

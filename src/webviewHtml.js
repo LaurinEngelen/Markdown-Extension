@@ -62,7 +62,7 @@ function getWebviewHtml(webview, extensionUri, initialTheme, initialConfig) {
   <div class="app-shell">
     <header id="appHeader" class="app-header"${isHeaderHidden ? " hidden" : ""}>
       <div class="header-left">
-        <button id="toggleTocBtn" class="icon-btn" type="button" title="Gliederung ein-/ausblenden (Alt+S)" aria-label="Gliederung umschalten" aria-expanded="false">☰</button>
+        <button id="toggleTocBtn" class="icon-btn" type="button" title="Gliederung ein-/ausblenden (Alt+S)" aria-label="Gliederung umschalten" aria-expanded="false"><svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg></button>
         <div class="brand">
           <img class="brand-icon" src="${iconUri}" alt="" width="20" height="20">
           <span class="brand-name">Markdown Reader</span>
@@ -70,15 +70,15 @@ function getWebviewHtml(webview, extensionUri, initialTheme, initialConfig) {
       </div>
 
       <div class="header-center" title="Aktuelles Dokument">
-        <span class="doc-badge-icon">📑</span>
+        <span class="doc-badge-icon" aria-hidden="true"><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg></span>
         <span id="docTitle" class="doc-title-text">Markdown</span>
         <span id="docFolder" class="doc-folder-text"></span>
       </div>
 
       <div class="header-right">
-        <button id="editSourceTopBtn" class="btn btn-sm" type="button" title="Datei im Texteditor öffnen">✏️ Editor</button>
-        <button id="lockBtn" class="icon-btn" type="button" title="Vorschau an Dokument anheften / lösen" aria-label="Vorschau anheften">🔓</button>
-        <button id="searchToggleBtn" class="icon-btn" type="button" title="Im Dokument suchen (Strg+F)" aria-label="Im Dokument suchen">🔍</button>
+        <button id="editSourceTopBtn" class="btn btn-sm" type="button" title="Datei im Texteditor öffnen"><svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><span>Editor</span></button>
+        <button id="lockBtn" class="icon-btn" type="button" title="Vorschau an Dokument anheften / lösen" aria-label="Vorschau anheften"><svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg></button>
+        <button id="searchToggleBtn" class="icon-btn" type="button" title="Im Dokument suchen (Strg+F)" aria-label="Im Dokument suchen"><svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg></button>
 
         <div class="dropdown-wrap">
           <button id="moreMenuBtn" class="btn btn-sm" type="button" aria-haspopup="true" aria-expanded="false">Export ▾</button>
@@ -90,7 +90,7 @@ function getWebviewHtml(webview, extensionUri, initialTheme, initialConfig) {
           </div>
         </div>
 
-        <button id="themeToggleBtn" class="icon-btn" type="button" title="Farbschema wechseln (Hell / Dunkel)" aria-label="Farbschema wechseln">🌙</button>
+        <button id="themeToggleBtn" class="icon-btn" type="button" title="Farbschema wechseln (Hell / Dunkel)" aria-label="Farbschema wechseln"><svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
       </div>
     </header>
 
