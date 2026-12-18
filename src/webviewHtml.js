@@ -49,7 +49,7 @@ function getWebviewHtml(webview, extensionUri, initialTheme, initialConfig) {
   const safeTheme = initialTheme === "dark" ? "dark" : "light";
 
   return `<!DOCTYPE html>
-<html lang="de" data-theme="${safeTheme}">
+<html lang="de" data-theme="${safeTheme}" style="--preview-font-size: ${fontSize}px;">
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="${csp}">
@@ -58,7 +58,7 @@ function getWebviewHtml(webview, extensionUri, initialTheme, initialConfig) {
   <link rel="stylesheet" href="${katexCssUri}">
   <link rel="stylesheet" href="${previewCssUri}">
 </head>
-<body style="--preview-font-size: ${fontSize}px;">
+<body>
   <div class="app-shell">
     <header id="appHeader" class="app-header"${isHeaderHidden ? " hidden" : ""}>
       <div class="header-left">

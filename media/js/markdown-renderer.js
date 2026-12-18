@@ -213,9 +213,53 @@
 
     while (i < lines.length) {
       var line = lines[i];
-      if (!line.trim()) break;
+      if (!line.trim()) {
+        var nextIdx = i + 1;
+        while (nextIdx < lines.length && !lines[nextIdx].trim()) {
+          nextIdx++;
+        }
+        if (nextIdx >= lines.length) break;
+
+        var nextLine = lines[nextIdx];
+        var nextListMatch = nextLine.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+        if (nextListMatch) {
+          var nextIndent = nextListMatch[1].replace(/\t/g, "  ").length;
+          var nextOrdered = /\d+\./.test(nextListMatch[2]);
+          if (nextIndent < baseIndent || (nextIndent === baseIndent && nextOrdered !== isOrdered)) {
+            break;
+          }
+          i = nextIdx;
+          continue;
+        }
+
+        var nextContIndent = nextLine.match(/^(\s*)/)[1].replace(/\t/g, "  ").length;
+        if (items.length > 0 && nextContIndent > baseIndent) {
+          var nextBlockMatch = nextLine.trim().match(/^@@BLOCK(\d+)@@$/);
+          if (nextBlockMatch) {
+            items[items.length - 1].childrenHtml += (ctx.rawBlocks[Number(nextBlockMatch[1])] || "");
+            i = nextIdx + 1;
+            continue;
+          }
+          if (!isBlockBoundary(nextLine)) {
+            items[items.length - 1].html += "<br>" + formatInlineMarkdown(nextLine.trim(), ctx);
+            i = nextIdx + 1;
+            continue;
+          }
+        }
+        break;
+      }
+
       var m = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
-      if (!m) break;
+      if (!m) {
+        var rawBlockMatch = line.trim().match(/^@@BLOCK(\d+)@@$/);
+        var rawIndent = line.match(/^(\s*)/)[1].replace(/\t/g, "  ").length;
+        if (rawBlockMatch && items.length > 0 && rawIndent > baseIndent) {
+          items[items.length - 1].childrenHtml += (ctx.rawBlocks[Number(rawBlockMatch[1])] || "");
+          i++;
+          continue;
+        }
+        break;
+      }
 
       var indent = m[1].replace(/\t/g, "  ").length;
       if (indent < baseIndent) break;
@@ -437,11 +481,31 @@
 
     var src = String(rawText || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 
-    // 1. Fenced code blocks (3+ Backticks und Mermaid) unter Beibehaltung der Zeilennummern
-    src = src.replace(/^([`]{3,})([^\n]*)\n([\s\S]*?)^\1[ \t]*$/gm, function (match, _fence, langRaw, code, offset) {
+    // 1. Fenced code blocks (3+ Backticks und Mermaid, auch eingerückt z. B. in Listen) unter Beibehaltung der Zeilennummern
+    src = src.replace(/^([ \t]*)([`]{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\2[ \t]*$/gm, function (match, indent, _fence, langRaw, code, offset) {
       var startLine = src.slice(0, offset).split("\n").length - 1;
       var lang = String(langRaw || "").trim().split(/\s+/)[0] || "";
       var cleanCode = String(code || "").replace(/\n$/, "");
+      if (indent) {
+        var indentWidth = indent.replace(/\t/g, "  ").length;
+        cleanCode = cleanCode.split("\n").map(function (line) {
+          var removed = 0;
+          var pos = 0;
+          while (pos < line.length && removed < indentWidth) {
+            var ch = line.charAt(pos);
+            if (ch === " ") {
+              removed += 1;
+              pos += 1;
+            } else if (ch === "\t") {
+              removed += 2;
+              pos += 1;
+            } else {
+              break;
+            }
+          }
+          return line.slice(pos);
+        }).join("\n");
+      }
       var blockHtml = "";
 
       if (lang.toLowerCase() === "mermaid") {
@@ -463,7 +527,7 @@
 
       var bIdx = context.rawBlocks.length;
       context.rawBlocks.push(blockHtml);
-      return placeholderWithSameNewlines("@@BLOCK" + bIdx + "@@", match);
+      return indent + placeholderWithSameNewlines("@@BLOCK" + bIdx + "@@", match);
     });
 
     // 2. Display-Mathematik ($$...$$ und \[...\]) unter Beibehaltung der Zeilennummern
