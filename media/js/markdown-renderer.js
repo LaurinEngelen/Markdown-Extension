@@ -66,17 +66,33 @@
     return "";
   }
 
+  function stripTrailingHardBreak(line) {
+    return String(line || "").replace(/(?:[ ]{2,}|\\)$/, "");
+  }
+
+  function hasTrailingHardBreak(line) {
+    return /(?:[ ]{2,}|\\)$/.test(String(line || ""));
+  }
+
   function formatInlineMarkdown(rawLine, ctx) {
-    var text = String(rawLine || "");
+    var text = stripTrailingHardBreak(rawLine);
     var codeTokens = [];
     var mathTokens = [];
     var linkTokens = [];
+    var brTokens = [];
 
     // 1. Inline-Code zuerst schützen
     text = text.replace(/`([^`]+)`/g, function (_m, inner) {
       var idx = codeTokens.length;
       codeTokens.push("<code>" + escapeHtml(inner) + "</code>");
       return "@@ICODE" + idx + "@@";
+    });
+
+    // 1b. Explizite <br>-Tags schützen
+    text = text.replace(/<br\s*\/?>/gi, function () {
+      var idx = brTokens.length;
+      brTokens.push("<br>");
+      return "@@IBR" + idx + "@@";
     });
 
     // 2. Escaptes Dollarzeichen schützen
@@ -144,6 +160,7 @@
       .replace(/@@ILINK(\d+)@@/g, function (_m, idxStr) { return linkTokens[Number(idxStr)] || ""; })
       .replace(/@@IMATH(\d+)@@/g, function (_m, idxStr) { return mathTokens[Number(idxStr)] || ""; })
       .replace(/@@ICODE(\d+)@@/g, function (_m, idxStr) { return codeTokens[Number(idxStr)] || ""; })
+      .replace(/@@IBR(\d+)@@/g, function (_m, idxStr) { return brTokens[Number(idxStr)] || ""; })
       .replace(/@@LITDOLLAR@@/g, "$");
 
     return escaped;
@@ -216,15 +233,27 @@
   }
 
   function parseListBlock(lines, startIdx, ctx, lineOffset) {
-    var firstMatch = lines[startIdx].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+    var firstMatch = lines[startIdx].match(/^(\s*)([-*+]|\d+\.)[ \t]+(.*)$/);
     if (!firstMatch) return { html: "", nextIdx: startIdx + 1 };
 
     var baseIndent = firstMatch[1].replace(/\t/g, "  ").length;
     var isOrdered = /\d+\./.test(firstMatch[2]);
+    var startNum = isOrdered ? parseInt(firstMatch[2], 10) : 1;
     var tag = isOrdered ? "ol" : "ul";
     var hasTasks = false;
     var items = [];
     var i = startIdx;
+    var lastLineHardBreak = false;
+
+    function appendContinuationLine(targetItem, rawContLine) {
+      var contHtml = formatInlineMarkdown(rawContLine.trim(), ctx);
+      if (targetItem.childrenHtml) {
+        targetItem.childrenHtml += "<p>" + contHtml + "</p>";
+      } else {
+        targetItem.html += "<br>" + contHtml;
+      }
+      lastLineHardBreak = hasTrailingHardBreak(rawContLine);
+    }
 
     while (i < lines.length) {
       var line = lines[i];
@@ -236,13 +265,14 @@
         if (nextIdx >= lines.length) break;
 
         var nextLine = lines[nextIdx];
-        var nextListMatch = nextLine.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+        var nextListMatch = nextLine.match(/^(\s*)([-*+]|\d+\.)[ \t]+(.*)$/);
         if (nextListMatch) {
           var nextIndent = nextListMatch[1].replace(/\t/g, "  ").length;
           var nextOrdered = /\d+\./.test(nextListMatch[2]);
           if (nextIndent < baseIndent || (nextIndent === baseIndent && nextOrdered !== isOrdered)) {
             break;
           }
+          lastLineHardBreak = false;
           i = nextIdx;
           continue;
         }
@@ -252,11 +282,27 @@
           var nextBlockMatch = nextLine.trim().match(/^@@BLOCK(\d+)@@$/);
           if (nextBlockMatch) {
             items[items.length - 1].childrenHtml += (ctx.rawBlocks[Number(nextBlockMatch[1])] || "");
+            lastLineHardBreak = false;
             i = nextIdx + 1;
             continue;
           }
-          if (!isBlockBoundary(nextLine)) {
-            items[items.length - 1].html += "<br>" + formatInlineMarkdown(nextLine.trim(), ctx);
+          if (/^>\s?/.test(nextLine.trim())) {
+            var nbqStart = lineOffset + nextIdx;
+            var nbqLines = [];
+            i = nextIdx;
+            while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+              var nbqIndent = lines[i].match(/^(\s*)/)[1].replace(/\t/g, "  ").length;
+              if (nbqIndent <= baseIndent) break;
+              nbqLines.push(lines[i].trim().replace(/^>\s?/, ""));
+              i++;
+            }
+            items[items.length - 1].childrenHtml += renderMarkdownBlocks(nbqLines.join("\n"), ctx, nbqStart);
+            lastLineHardBreak = false;
+            continue;
+          }
+          var nextIsTable = nextLine.indexOf("|") !== -1 && nextIdx + 1 < lines.length && isTableSeparator(lines[nextIdx + 1]);
+          if (!isBlockBoundary(nextLine) && !nextIsTable) {
+            appendContinuationLine(items[items.length - 1], nextLine);
             i = nextIdx + 1;
             continue;
           }
@@ -264,12 +310,32 @@
         break;
       }
 
-      var m = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+      var m = line.match(/^(\s*)([-*+]|\d+\.)[ \t]+(.*)$/);
       if (!m) {
         var rawBlockMatch = line.trim().match(/^@@BLOCK(\d+)@@$/);
         var rawIndent = line.match(/^(\s*)/)[1].replace(/\t/g, "  ").length;
         if (rawBlockMatch && items.length > 0 && rawIndent > baseIndent) {
           items[items.length - 1].childrenHtml += (ctx.rawBlocks[Number(rawBlockMatch[1])] || "");
+          lastLineHardBreak = false;
+          i++;
+          continue;
+        }
+        if (items.length > 0 && rawIndent > baseIndent && /^>\s?/.test(line.trim())) {
+          var bqStart = lineOffset + i;
+          var bqLines = [];
+          while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+            var bqIndent = lines[i].match(/^(\s*)/)[1].replace(/\t/g, "  ").length;
+            if (bqIndent <= baseIndent) break;
+            bqLines.push(lines[i].trim().replace(/^>\s?/, ""));
+            i++;
+          }
+          items[items.length - 1].childrenHtml += renderMarkdownBlocks(bqLines.join("\n"), ctx, bqStart);
+          lastLineHardBreak = false;
+          continue;
+        }
+        var isTableStart = line.indexOf("|") !== -1 && i + 1 < lines.length && isTableSeparator(lines[i + 1]);
+        if (items.length > 0 && (rawIndent > baseIndent || lastLineHardBreak) && !isBlockBoundary(line) && !isTableStart) {
+          appendContinuationLine(items[items.length - 1], line);
           i++;
           continue;
         }
@@ -283,6 +349,7 @@
         if (items.length > 0) {
           items[items.length - 1].childrenHtml += nested.html;
         }
+        lastLineHardBreak = false;
         i = nested.nextIdx;
         continue;
       }
@@ -307,12 +374,15 @@
         line: itemLine,
         childrenHtml: ""
       });
+      lastLineHardBreak = hasTrailingHardBreak(line);
       i++;
 
-      while (i < lines.length && lines[i].trim() && !/^\s*([-*+]|\d+\.)\s+/.test(lines[i]) && !/^@@BLOCK\d+@@$/.test(lines[i].trim())) {
-        var contIndent = lines[i].match(/^(\s*)/)[1].replace(/\t/g, "  ").length;
-        if (contIndent > baseIndent) {
-          items[items.length - 1].html += "<br>" + formatInlineMarkdown(lines[i].trim(), ctx);
+      while (i < lines.length && lines[i].trim() && !/^\s*([-*+]|\d+\.)[ \t]+/.test(lines[i]) && !/^@@BLOCK\d+@@$/.test(lines[i].trim())) {
+        var contLine = lines[i];
+        var contIndent = contLine.match(/^(\s*)/)[1].replace(/\t/g, "  ").length;
+        var contIsTable = contLine.indexOf("|") !== -1 && i + 1 < lines.length && isTableSeparator(lines[i + 1]);
+        if ((contIndent > baseIndent || lastLineHardBreak) && !isBlockBoundary(contLine) && !contIsTable) {
+          appendContinuationLine(items[items.length - 1], contLine);
           i++;
         } else {
           break;
@@ -320,7 +390,10 @@
       }
     }
 
-    var listClass = hasTasks ? ' class="task-list"' : "";
+    var listAttrs = hasTasks ? ' class="task-list"' : "";
+    if (isOrdered && !Number.isNaN(startNum) && startNum !== 1) {
+      listAttrs += ' start="' + startNum + '"';
+    }
     var startLine = lineOffset + startIdx;
     var inner = items.map(function (it) {
       if (it.isTask) {
@@ -335,7 +408,7 @@
     }).join("");
 
     return {
-      html: "<" + tag + listClass + ' data-source-line="' + startLine + '">' + inner + "</" + tag + ">",
+      html: "<" + tag + listAttrs + ' data-source-line="' + startLine + '">' + inner + "</" + tag + ">",
       nextIdx: i
     };
   }
@@ -619,10 +692,41 @@
     var themeKey = isDark ? "dark" : "default";
 
     try {
+      if (global.mermaid.mermaidAPI && typeof global.mermaid.mermaidAPI.reset === "function") {
+        global.mermaid.mermaidAPI.reset();
+      }
       global.mermaid.initialize({
         startOnLoad: false,
         securityLevel: "strict",
-        theme: themeKey
+        theme: themeKey,
+        darkMode: isDark,
+        themeVariables: isDark
+          ? {
+              darkMode: true,
+              background: "#141517",
+              primaryColor: "#26292e",
+              primaryTextColor: "#eceef0",
+              primaryBorderColor: "#5eb8c9",
+              lineColor: "#a8afb8",
+              secondaryColor: "#1f2226",
+              tertiaryColor: "#26292e",
+              textColor: "#eceef0",
+              nodeTextColor: "#eceef0",
+              edgeLabelBackground: "#1f2226"
+            }
+          : {
+              darkMode: false,
+              background: "#eaeae6",
+              primaryColor: "#e8f2f4",
+              primaryTextColor: "#1a1c1e",
+              primaryBorderColor: "#1b6b7a",
+              lineColor: "#374151",
+              secondaryColor: "#f4f4f1",
+              tertiaryColor: "#e2e2dd",
+              textColor: "#1a1c1e",
+              nodeTextColor: "#1a1c1e",
+              edgeLabelBackground: "#f4f4f1"
+            }
       });
     } catch (_initErr) {}
 
@@ -632,7 +736,7 @@
       var target = el.querySelector(".mermaid-render");
       if (!target) return;
 
-      var cacheKey = themeKey + "\n" + source;
+      var cacheKey = "v2:" + themeKey + "\n" + source;
       if (mermaidCache.has(cacheKey)) {
         target.innerHTML = mermaidCache.get(cacheKey);
         return;
